@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encuesta de Burnout — Equipo de Salud</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --verde-tinta: #237A4A;
+    --verde-opaco: #203D2D;
+    --verde-oscuro: #0F2913;
+    --verde-fluor: #A6EF34;
+    --amarillo-fluor: #ECF86E;
+    --gris: #E5E5E5;
+    --beige: #F7F6F0;
+    --blanco: #FFFFFF;
+    --negro: #000000;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--beige);
+    color: var(--negro);
+    font-family: "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.5;
+  }
+  h1, h2, h3 { font-weight: 700; margin: 0 0 8px 0; text-align: left; }
+  p { text-align: left; margin: 0 0 12px 0; }
+  header { background: var(--verde-opaco); color: var(--blanco); padding: 20px 24px; }
+  header h1 { color: var(--blanco); font-size: 20px; }
+  header p { color: var(--gris); font-size: 13px; margin: 0; }
+  .tabs { display: flex; gap: 4px; background: var(--verde-opaco); padding: 0 24px 12px 24px; }
+  .tab-btn {
+    border: none; background: transparent; color: var(--gris);
+    padding: 8px 16px; border-radius: 999px; cursor: pointer;
+    font-size: 13px; font-weight: 600;
+  }
+  .tab-btn.active { background: var(--amarillo-fluor); color: var(--verde-oscuro); }
+  main { max-width: 760px; margin: 0 auto; padding: 24px; }
+  .card { background: var(--blanco); border: 1px solid var(--gris); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  .disclaimer {
+    background: var(--beige); border-left: 4px solid var(--verde-tinta);
+    padding: 12px 16px; font-size: 13px; color: var(--verde-oscuro); margin-bottom: 16px;
+  }
+  label.field-label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+  input[type="text"], input[type="password"] {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--gris);
+    border-radius: 8px; font-size: 14px; margin-bottom: 16px; font-family: inherit;
+  }
+  .toggle-row { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+  fieldset { border: none; border-top: 1px solid var(--gris); padding: 14px 0; margin: 0; }
+  fieldset legend { font-size: 14px; font-weight: 600; padding: 0; margin-bottom: 10px; }
+  .subscale-title { color: var(--verde-tinta); font-size: 15px; margin-top: 20px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .options { display: flex; flex-direction: column; gap: 6px; }
+  .options label { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+  .options label:hover { background: var(--beige); }
+  button.primary {
+    background: var(--verde-tinta); color: var(--blanco); border: none;
+    padding: 12px 22px; border-radius: 999px; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 8px;
+  }
+  button.primary:hover { background: var(--verde-oscuro); }
+  button.primary:disabled { opacity: 0.6; cursor: default; }
+  button.secondary {
+    background: transparent; color: var(--verde-tinta); border: 1px solid var(--verde-tinta);
+    padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .score-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--gris); }
+  .pill { padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--verde-oscuro); }
+  .pill.bajo { background: var(--verde-fluor); }
+  .pill.moderado { background: var(--amarillo-fluor); }
+  .pill.alto { background: #FFB84D; }
+  .pill.severo { background: #FF6B6B; color: var(--blanco); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 12px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--gris); }
+  th { color: var(--verde-tinta); font-size: 11px; text-transform: uppercase; }
+  .muted { color: #555; font-size: 12px; }
+  .error-box { background: #FFEAEA; border-left: 4px solid #FF6B6B; padding: 10px 14px; font-size: 13px; border-radius: 6px; margin-top: 10px; }
+  .chart-wrap { position: relative; height: 220px; margin-top: 16px; }
+  #resultsView { display: none; }
+  .lock-icon { font-size: 28px; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Encuesta de Burnout — Equipo de Salud</h1>
+  <p>Copenhagen Burnout Inventory (CBI) — Kristensen et al., 2005, instrumento de dominio público</p>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" id="tabBtnSurvey" onclick="showTab('survey')">Responder</button>
+  <button class="tab-btn" id="tabBtnResults" onclick="showTab('results')">Resultados (admin)</button>
+</div>
+
+<main>
+
+  <div id="surveyView">
+
+    <div class="disclaimer">
+      Esta es una traducción informal del <strong>Copenhagen Burnout Inventory (CBI)</strong>, un instrumento de acceso libre desarrollado por el Instituto Nacional de Salud Ocupacional de Dinamarca. Mide agotamiento en tres dimensiones: personal, laboral y relacionado con pacientes/clientes.
+      Es una herramienta de tamizaje orientativa, <strong>no un diagnóstico clínico</strong>. Tu nombre quedará asociado a tu respuesta, y solo la persona administradora de esta encuesta (con el código de acceso) podrá ver los resultados. Si tu resultado es alto y sientes que te está afectando, considera platicarlo con alguien de confianza o buscar apoyo profesional.
+    </div>
+
+    <div class="card" id="introCard">
+      <label class="field-label">Tu nombre</label>
+      <input type="text" id="nameInput" placeholder="Nombre y apellido">
+
+      <div class="toggle-row">
+        <input type="checkbox" id="clientToggle" checked onchange="toggleClientSection()">
+        <label for="clientToggle" style="font-size:13px; margin:0;">Trabajo directamente con pacientes o clientes</label>
+      </div>
+
+      <button class="primary" onclick="startSurvey()">Comenzar</button>
+    </div>
+
+    <form id="surveyForm" style="display:none;">
+      <div class="card">
+        <h3 class="subscale-title" style="margin-top:0;">Agotamiento personal</h3>
+        <div id="personalItems"></div>
+
+        <h3 class="subscale-title">Agotamiento laboral</h3>
+        <div id="workItems"></div>
+
+        <div id="clientBlock">
+          <h3 class="subscale-title">Agotamiento relacionado con pacientes/clientes</h3>
+          <div id="clientItems"></div>
+        </div>
+
+        <button type="submit" class="primary">Enviar respuesta</button>
+        <div id="submitError"></div>
+      </div>
+    </form>
+
+    <div class="card" id="resultCard" style="display:none;">
+      <h3>Tu resultado</h3>
+      <div id="scoreRows"></div>
+      <div class="chart-wrap"><canvas id="myChart"></canvas></div>
+      <p class="muted" id="resultNote"></p>
+      <button class="secondary" onclick="resetSurvey()">Responder de nuevo</button>
+    </div>
+
+  </div>
+
+  <div id="resultsView">
+
+    <div class="card" id="lockCard">
+      <div class="lock-icon">🔒</div>
+      <h3>Acceso de administrador</h3>
+      <p class="muted">Esta vista solo debe usarse por quien administra la encuesta. Ingresa el código de acceso para ver los resultados del equipo.</p>
+      <label class="field-label">Código de acceso</label>
+      <input type="password" id="adminCodeInput" placeholder="Código">
+      <button class="primary" onclick="tryUnlock()">Ver resultados</button>
+      <div id="lockError"></div>
+    </div>
+
+    <div class="card" id="resultsCard" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">Resultados del equipo</h3>
+        <div style="display:flex; gap:8px;">
+          <button class="secondary" onclick="loadTeamResults()">Actualizar</button>
+          <button class="secondary" onclick="lockResults()">Bloquear</button>
+        </div>
+      </div>
+      <p class="muted">Los datos viven en la Google Sheet conectada a esta encuesta. Las respuestas incluyen el nombre de quien las envió; esta vista es solo para quien administra la encuesta.</p>
+      <div id="teamStatus" class="muted">Cargando…</div>
+      <div class="chart-wrap"><canvas id="teamChart"></canvas></div>
+      <div id="teamTableWrap"></div>
+    </div>
+
+  </div>
+
+</main>
+
+<script>
+// ⚠️ ÚNICO valor que hay que configurar: la URL de tu Google Apps Script Web App
+// (instrucciones para crearla al final de la respuesta en el chat).
+const WEBAPP_URL = "https://script.google.com/macros/s/AKfycby4NM0CalF4KR0Sp-UAw5zWcBDCWG59P7NyoZlAaHFDdxSirUh90SSzuBNHbD7FytA6/exec";
+
+const FREQ_LABELS = ["Siempre", "Frecuentemente", "A veces", "Rara vez", "Nunca / casi nunca"];
+const FREQ_VALUES = [100, 75, 50, 25, 0];
+const FREQ_VALUES_REVERSE = [0, 25, 50, 75, 100];
+const DEGREE_LABELS = ["En un grado muy alto", "En un grado alto", "Algo", "En un grado bajo", "En un grado muy bajo"];
+const DEGREE_VALUES = [100, 75, 50, 25, 0];
+
+const PERSONAL_ITEMS = [
+  { key: "p1", text: "¿Qué tan seguido te sientes cansado/a?", scale: "freq" },
+  { key: "p2", text: "¿Qué tan seguido te sientes físicamente agotado/a?", scale: "freq" },
+  { key: "p3", text: "¿Qué tan seguido te sientes emocionalmente agotado/a?", scale: "freq" },
+  { key: "p4", text: "¿Qué tan seguido piensas: \"ya no puedo más\"?", scale: "freq" },
+  { key: "p5", text: "¿Qué tan seguido te sientes exhausto/a o \"quemado/a\"?", scale: "freq" },
+  { key: "p6", text: "¿Qué tan seguido te sientes débil o propenso/a a enfermarte?", scale: "freq" },
+];
+
+const WORK_ITEMS = [
+  { key: "w1", text: "¿Te sientes agotado/a al final de tu jornada laboral?", scale: "degree" },
+  { key: "w2", text: "¿Te sientes exhausto/a en la mañana solo de pensar en otro día de trabajo?", scale: "degree" },
+  { key: "w3", text: "¿Sientes que cada hora de trabajo es agotadora para ti?", scale: "degree" },
+  { key: "w4", text: "¿Tienes suficiente energía para tu familia y amigos en tu tiempo libre?", scale: "freq", reverse: true },
+  { key: "w5", text: "¿Tu trabajo es emocionalmente agotador?", scale: "freq" },
+  { key: "w6", text: "¿Tu trabajo te frustra?", scale: "freq" },
+  { key: "w7", text: "¿Sientes que estás \"quemado/a\" por tu trabajo?", scale: "freq" },
+];
+
+const CLIENT_ITEMS = [
+  { key: "c1", text: "¿Se te dificulta trabajar con pacientes/clientes?", scale: "degree" },
+  { key: "c2", text: "¿Trabajar con pacientes/clientes te drena la energía?", scale: "degree" },
+  { key: "c3", text: "¿Te resulta frustrante trabajar con pacientes/clientes?", scale: "degree" },
+  { key: "c4", text: "¿Sientes que das más de lo que recibes al trabajar con pacientes/clientes?", scale: "degree" },
+  { key: "c5", text: "¿Estás cansado/a de trabajar con pacientes/clientes?", scale: "freq" },
+  { key: "c6", text: "¿A veces te preguntas cuánto tiempo más podrás seguir trabajando con pacientes/clientes?", scale: "freq" },
+];
+
+let clientApplicable = true;
+let chartInstance = null;
+let teamChartInstance = null;
+let adminCode = null; // solo vive en memoria mientras la pestaña está abierta
+
+function showTab(tab) {
+  document.getElementById('surveyView').style.display = tab === 'survey' ? 'block' : 'none';
+  document.getElementById('resultsView').style.display = tab === 'results' ? 'block' : 'none';
+  document.getElementById('tabBtnSurvey').classList.toggle('active', tab === 'survey');
+  document.getElementById('tabBtnResults').classList.toggle('active', tab === 'results');
+  if (tab === 'results' && adminCode) loadTeamResults();
+}
+
+function toggleClientSection() {
+  clientApplicable = document.getElementById('clientToggle').checked;
+}
+
+function renderItems(containerId, items) {
+  const container = document.getElementById(containerId);
+  container.innerHTML = items.map((item, idx) => {
+    const labels = item.scale === 'freq' ? FREQ_LABELS : DEGREE_LABELS;
+    const opts = labels.map((label, i) => `
+      <label>
+        <input type="radio" name="${item.key}" value="${i}" required>
+        ${label}
+      </label>
+    `).join('');
+    return `
+      <fieldset>
+        <legend>${idx + 1}. ${item.text}</legend>
+        <div class="options">${opts}</div>
+      </fieldset>
+    `;
+  }).join('');
+}
+
+function startSurvey() {
+  const name = document.getElementById('nameInput').value.trim();
+  if (!name) { alert('Por favor escribe tu nombre.'); return; }
+  document.getElementById('introCard').style.display = 'none';
+  document.getElementById('surveyForm').style.display = 'block';
+  renderItems('personalItems', PERSONAL_ITEMS);
+  renderItems('workItems', WORK_ITEMS);
+  document.getElementById('clientBlock').style.display = clientApplicable ? 'block' : 'none';
+  if (clientApplicable) renderItems('clientItems', CLIENT_ITEMS);
+}
+
+function scoreFor(item, choiceIndex) {
+  if (item.scale === 'freq') {
+    return item.reverse ? FREQ_VALUES_REVERSE[choiceIndex] : FREQ_VALUES[choiceIndex];
+  }
+  return DEGREE_VALUES[choiceIndex];
+}
+
+function average(nums) {
+  return nums.reduce((a, b) => a + b, 0) / nums.length;
+}
+
+function interpret(score) {
+  if (score >= 100) return { label: 'Severo', cls: 'severo' };
+  if (score >= 75) return { label: 'Alto', cls: 'alto' };
+  if (score >= 50) return { label: 'Moderado', cls: 'moderado' };
+  return { label: 'Bajo', cls: 'bajo' };
+}
+
+// Truco para evitar el preflight CORS que Apps Script no maneja bien:
+// se manda como text/plain aunque el contenido sea JSON.
+async function postToSheet(payload) {
+  const res = await fetch(WEBAPP_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('El servidor respondió ' + res.status);
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+}
+
+async function getFromSheet(code) {
+  const url = WEBAPP_URL + '?code=' + encodeURIComponent(code);
+  const res = await fetch(url, { method: 'GET' });
+  if (!res.ok) throw new Error('El servidor respondió ' + res.status);
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data.responses || [];
+}
+
+document.getElementById('surveyForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  document.getElementById('submitError').innerHTML = '';
+  const form = e.target;
+
+  function collect(items) {
+    const scores = [];
+    for (const item of items) {
+      const checked = form.querySelector(`input[name="${item.key}"]:checked`);
+      if (!checked) { throw new Error('Falta responder: "' + item.text + '"'); }
+      scores.push(scoreFor(item, parseInt(checked.value, 10)));
+    }
+    return scores;
+  }
+
+  let personalScores, workScores, clientScores = null;
+  try {
+    personalScores = collect(PERSONAL_ITEMS);
+    workScores = collect(WORK_ITEMS);
+    if (clientApplicable) clientScores = collect(CLIENT_ITEMS);
+  } catch (err) {
+    document.getElementById('submitError').innerHTML = `<div class="error-box">${err.message}</div>`;
+    return;
+  }
+
+  const personal = average(personalScores);
+  const work = average(workScores);
+  const client = clientScores ? average(clientScores) : null;
+  const subscaleAvgs = [personal, work].concat(client !== null ? [client] : []);
+  const total = average(subscaleAvgs);
+
+  const payload = {
+    name: document.getElementById('nameInput').value.trim(),
+    date: new Date().toISOString(),
+    clientApplicable,
+    personal: Math.round(personal * 10) / 10,
+    work: Math.round(work * 10) / 10,
+    client: client !== null ? Math.round(client * 10) / 10 : null,
+    total: Math.round(total * 10) / 10,
+  };
+
+  const submitBtn = form.querySelector('button[type="submit"]');
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Enviando…';
+
+  try {
+    await postToSheet(payload);
+    showResult(payload);
+    form.style.display = 'none';
+  } catch (err) {
+    console.error(err);
+    document.getElementById('submitError').innerHTML = `<div class="error-box">No se pudo guardar tu respuesta. ${err.message}</div>`;
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Enviar respuesta';
+  }
+});
+
+function showResult(payload) {
+  const rows = [
+    ['Personal', payload.personal],
+    ['Laboral', payload.work],
+  ];
+  if (payload.client !== null) rows.push(['Pacientes/clientes', payload.client]);
+  rows.push(['Total', payload.total]);
+
+  document.getElementById('scoreRows').innerHTML = rows.map(([label, score]) => {
+    const info = interpret(score);
+    return `<div class="score-row"><span>${label}</span><span><strong>${score}</strong> &nbsp; <span class="pill ${info.cls}">${info.label}</span></span></div>`;
+  }).join('');
+
+  document.getElementById('resultNote').textContent =
+    'Escala 0–100. 0–49 bajo, 50–74 moderado, 75–99 alto, 100 severo. Un puntaje ≥50 se considera clínicamente relevante según los autores del CBI.';
+
+  const ctx = document.getElementById('myChart').getContext('2d');
+  if (chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: rows.map(r => r[0]),
+      datasets: [{ label: 'Puntaje', data: rows.map(r => r[1]), backgroundColor: '#237A4A' }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { min: 0, max: 100 } },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  document.getElementById('resultCard').style.display = 'block';
+}
+
+function resetSurvey() {
+  document.getElementById('resultCard').style.display = 'none';
+  document.getElementById('introCard').style.display = 'block';
+  document.getElementById('surveyForm').reset();
+  document.getElementById('surveyForm').style.display = 'none';
+  document.getElementById('nameInput').value = '';
+}
+
+function lockResults() {
+  adminCode = null;
+  document.getElementById('adminCodeInput').value = '';
+  document.getElementById('lockError').innerHTML = '';
+  document.getElementById('resultsCard').style.display = 'none';
+  document.getElementById('lockCard').style.display = 'block';
+}
+
+async function tryUnlock() {
+  const code = document.getElementById('adminCodeInput').value.trim();
+  if (!code) { return; }
+  const btn = document.querySelector('#lockCard button.primary');
+  btn.disabled = true;
+  btn.textContent = 'Verificando…';
+  document.getElementById('lockError').innerHTML = '';
+  try {
+    await getFromSheet(code); // si el código está mal, esto lanza un error
+    adminCode = code;
+    document.getElementById('lockCard').style.display = 'none';
+    document.getElementById('resultsCard').style.display = 'block';
+    loadTeamResults();
+  } catch (err) {
+    document.getElementById('lockError').innerHTML = `<div class="error-box">${err.message}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Ver resultados';
+  }
+}
+
+async function loadTeamResults() {
+  if (!adminCode) return;
+  const statusEl = document.getElementById('teamStatus');
+  statusEl.textContent = 'Cargando…';
+  try {
+    const responses = await getFromSheet(adminCode);
+    responses.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    if (responses.length === 0) {
+      statusEl.textContent = 'Todavía no hay respuestas registradas.';
+      document.getElementById('teamTableWrap').innerHTML = '';
+      if (teamChartInstance) { teamChartInstance.destroy(); teamChartInstance = null; }
+      return;
+    }
+
+    const avgPersonal = average(responses.map(r => r.personal));
+    const avgWork = average(responses.map(r => r.work));
+    const withClient = responses.filter(r => r.client !== null && r.client !== undefined && r.client !== '');
+    const avgClient = withClient.length ? average(withClient.map(r => Number(r.client))) : null;
+    const highCount = responses.filter(r => r.total >= 75).length;
+
+    statusEl.innerHTML = `${responses.length} respuesta(s) registrada(s). ${highCount} persona(s) con puntaje total en rango alto/severo (≥75).`;
+
+    const chartLabels = ['Personal', 'Laboral'].concat(avgClient !== null ? ['Pacientes/clientes'] : []);
+    const chartData = [avgPersonal, avgWork].concat(avgClient !== null ? [avgClient] : []);
+    const ctx = document.getElementById('teamChart').getContext('2d');
+    if (teamChartInstance) teamChartInstance.destroy();
+    teamChartInstance = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: chartLabels,
+        datasets: [{ label: 'Promedio del equipo', data: chartData.map(v => Math.round(v * 10) / 10), backgroundColor: '#203D2D' }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { min: 0, max: 100 } },
+        plugins: { legend: { display: false } }
+      }
+    });
+
+    const tableRows = responses.map(r => {
+      const info = interpret(r.total);
+      const d = new Date(r.date);
+      return `<tr>
+        <td>${r.name || '—'}</td>
+        <td>${d.toLocaleDateString('es-MX')}</td>
+        <td>${r.personal}</td>
+        <td>${r.work}</td>
+        <td>${r.client !== null && r.client !== undefined && r.client !== '' ? r.client : '—'}</td>
+        <td>${r.total}</td>
+        <td><span class="pill ${info.cls}">${info.label}</span></td>
+      </tr>`;
+    }).join('');
+
+    document.getElementById('teamTableWrap').innerHTML = `
+      <table>
+        <thead>
+          <tr><th>Nombre</th><th>Fecha</th><th>Personal</th><th>Laboral</th><th>Pacientes</th><th>Total</th><th>Nivel</th></tr>
+        </thead>
+        <tbody>${tableRows}</tbody>
+      </table>
+    `;
+  } catch (err) {
+    console.error(err);
+    statusEl.innerHTML = `<div class="error-box">No se pudieron cargar los resultados: ${err.message}</div>`;
+  }
+}
+</script>
+
+</body>
+</html>
